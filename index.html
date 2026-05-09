@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Currency Exchange Rate Tracker</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      min-height: 100vh;
+    }
+
+    header {
+      background: linear-gradient(135deg, #1e293b, #334155);
+      padding: 24px 32px;
+      border-bottom: 1px solid #475569;
+    }
+
+    header h1 {
+      font-size: 24px;
+      font-weight: 600;
+      color: #f8fafc;
+    }
+
+    header p {
+      color: #94a3b8;
+      margin-top: 4px;
+      font-size: 14px;
+    }
+
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+
+    .controls {
+      display: flex;
+      gap: 16px;
+      align-items: end;
+      flex-wrap: wrap;
+      margin-bottom: 24px;
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .control-group label {
+      font-size: 13px;
+      font-weight: 500;
+      color: #94a3b8;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    select {
+      background: #1e293b;
+      color: #e2e8f0;
+      border: 1px solid #475569;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 15px;
+      cursor: pointer;
+      min-width: 120px;
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%2394a3b8' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 12px center;
+      padding-right: 32px;
+    }
+
+    select:hover { border-color: #60a5fa; }
+    select:focus { outline: none; border-color: #60a5fa; box-shadow: 0 0 0 3px rgba(96,165,250,0.2); }
+
+    .swap-btn {
+      background: #334155;
+      color: #94a3b8;
+      border: 1px solid #475569;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 18px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .swap-btn:hover { background: #475569; color: #e2e8f0; }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .stat-card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 16px;
+    }
+
+    .stat-card .label {
+      font-size: 12px;
+      color: #64748b;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 4px;
+    }
+
+    .stat-card .value {
+      font-size: 22px;
+      font-weight: 700;
+      color: #f8fafc;
+    }
+
+    .stat-card .sub {
+      font-size: 12px;
+      margin-top: 2px;
+    }
+
+    .positive { color: #4ade80; }
+    .negative { color: #f87171; }
+
+    .chart-wrapper {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 24px;
+    }
+
+    .chart-container {
+      position: relative;
+      height: 400px;
+    }
+
+    .rate-table {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .rate-table h3 {
+      padding: 16px 20px;
+      font-size: 16px;
+      border-bottom: 1px solid #334155;
+      color: #f8fafc;
+    }
+
+    .rate-table table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .rate-table th {
+      text-align: left;
+      padding: 10px 20px;
+      font-size: 12px;
+      color: #64748b;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      border-bottom: 1px solid #334155;
+      background: #1e293b;
+      position: sticky;
+      top: 0;
+    }
+
+    .rate-table td {
+      padding: 10px 20px;
+      font-size: 14px;
+      border-bottom: 1px solid #1e293b;
+    }
+
+    .rate-table tbody tr:hover { background: #334155; }
+
+    .table-scroll {
+      max-height: 350px;
+      overflow-y: auto;
+    }
+
+    .loading {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 400px;
+      color: #64748b;
+      font-size: 16px;
+    }
+
+    .loading::after {
+      content: '';
+      width: 20px;
+      height: 20px;
+      border: 2px solid #475569;
+      border-top-color: #60a5fa;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin-left: 10px;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .error {
+      color: #f87171;
+      background: #1e293b;
+      padding: 16px 20px;
+      border-radius: 10px;
+      border: 1px solid #7f1d1d;
+      margin-bottom: 24px;
+    }
+
+    @media (max-width: 600px) {
+      .controls { flex-direction: column; align-items: stretch; }
+      .chart-container { height: 280px; }
+      .stats { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Currency Exchange Rate Tracker</h1>
+    <p>30-day historical exchange rates between major world currencies</p>
+  </header>
+
+  <div class="container">
+    <div class="controls">
+      <div class="control-group">
+        <label>From</label>
+        <select id="baseCurrency"></select>
+      </div>
+      <button class="swap-btn" id="swapBtn" title="Swap currencies">&#8596;</button>
+      <div class="control-group">
+        <label>To</label>
+        <select id="targetCurrency"></select>
+      </div>
+    </div>
+
+    <div id="error" class="error" style="display:none"></div>
+    <div id="stats" class="stats"></div>
+
+    <div class="chart-wrapper">
+      <div class="chart-container">
+        <div id="loadingIndicator" class="loading">Loading exchange rates</div>
+        <canvas id="rateChart" style="display:none"></canvas>
+      </div>
+    </div>
+
+    <div class="rate-table">
+      <h3>Daily Rates</h3>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Rate</th>
+              <th>Change</th>
+            </tr>
+          </thead>
+          <tbody id="rateTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const CURRENCIES = [
+      { code: 'USD', name: 'US Dollar' },
+      { code: 'EUR', name: 'Euro' },
+      { code: 'GBP', name: 'British Pound' },
+      { code: 'JPY', name: 'Japanese Yen' },
+      { code: 'CHF', name: 'Swiss Franc' },
+      { code: 'CAD', name: 'Canadian Dollar' },
+      { code: 'AUD', name: 'Australian Dollar' },
+      { code: 'CNY', name: 'Chinese Yuan' },
+      { code: 'INR', name: 'Indian Rupee' },
+      { code: 'KRW', name: 'South Korean Won' },
+      { code: 'SGD', name: 'Singapore Dollar' },
+      { code: 'HKD', name: 'Hong Kong Dollar' },
+      { code: 'SEK', name: 'Swedish Krona' },
+      { code: 'NOK', name: 'Norwegian Krone' },
+      { code: 'MXN', name: 'Mexican Peso' },
+      { code: 'BRL', name: 'Brazilian Real' },
+      { code: 'NZD', name: 'New Zealand Dollar' },
+      { code: 'ZAR', name: 'South African Rand' },
+    ];
+
+    const baseSelect = document.getElementById('baseCurrency');
+    const targetSelect = document.getElementById('targetCurrency');
+    const swapBtn = document.getElementById('swapBtn');
+    const loadingEl = document.getElementById('loadingIndicator');
+    const canvasEl = document.getElementById('rateChart');
+    const errorEl = document.getElementById('error');
+    const statsEl = document.getElementById('stats');
+    const tableBody = document.getElementById('rateTableBody');
+
+    let chart = null;
+
+    // Populate selects
+    CURRENCIES.forEach(c => {
+      baseSelect.add(new Option(`${c.code} - ${c.name}`, c.code));
+      targetSelect.add(new Option(`${c.code} - ${c.name}`, c.code));
+    });
+    baseSelect.value = 'USD';
+    targetSelect.value = 'EUR';
+
+    // Event listeners
+    baseSelect.addEventListener('change', fetchRates);
+    targetSelect.addEventListener('change', fetchRates);
+    swapBtn.addEventListener('click', () => {
+      const tmp = baseSelect.value;
+      baseSelect.value = targetSelect.value;
+      targetSelect.value = tmp;
+      fetchRates();
+    });
+
+    function formatDate(d) {
+      return d.toISOString().slice(0, 10);
+    }
+
+    async function fetchRates() {
+      const base = baseSelect.value;
+      const target = targetSelect.value;
+
+      if (base === target) {
+        showError('Please select two different currencies.');
+        return;
+      }
+
+      errorEl.style.display = 'none';
+      canvasEl.style.display = 'none';
+      loadingEl.style.display = 'flex';
+      statsEl.innerHTML = '';
+      tableBody.innerHTML = '';
+
+      const endDate = new Date();
+      const startDate = new Date();
+      startDate.setDate(endDate.getDate() - 30);
+
+      const url = `https://api.frankfurter.dev/v1/${formatDate(startDate)}..${formatDate(endDate)}?base=${base}&symbols=${target}`;
+
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`API returned ${res.status}`);
+        const data = await res.json();
+
+        const dates = Object.keys(data.rates).sort();
+        const rates = dates.map(d => data.rates[d][target]);
+
+        renderStats(dates, rates, base, target);
+        renderChart(dates, rates, base, target);
+        renderTable(dates, rates, base, target);
+      } catch (err) {
+        showError(`Failed to fetch rates: ${err.message}. Please try again.`);
+        loadingEl.style.display = 'none';
+      }
+    }
+
+    function showError(msg) {
+      errorEl.textContent = msg;
+      errorEl.style.display = 'block';
+    }
+
+    function renderStats(dates, rates, base, target) {
+      const current = rates[rates.length - 1];
+      const opening = rates[0];
+      const change = current - opening;
+      const changePct = (change / opening) * 100;
+      const high = Math.max(...rates);
+      const low = Math.min(...rates);
+      const avg = rates.reduce((a, b) => a + b, 0) / rates.length;
+      const precision = target === 'JPY' || target === 'KRW' ? 2 : 4;
+
+      const sign = change >= 0 ? '+' : '';
+      const cls = change >= 0 ? 'positive' : 'negative';
+
+      statsEl.innerHTML = `
+        <div class="stat-card">
+          <div class="label">Current Rate</div>
+          <div class="value">${current.toFixed(precision)}</div>
+          <div class="sub">1 ${base} = ${current.toFixed(precision)} ${target}</div>
+        </div>
+        <div class="stat-card">
+          <div class="label">30-Day Change</div>
+          <div class="value ${cls}">${sign}${changePct.toFixed(2)}%</div>
+          <div class="sub ${cls}">${sign}${change.toFixed(precision)}</div>
+        </div>
+        <div class="stat-card">
+          <div class="label">High</div>
+          <div class="value">${high.toFixed(precision)}</div>
+          <div class="sub">${dates[rates.indexOf(high)]}</div>
+        </div>
+        <div class="stat-card">
+          <div class="label">Low</div>
+          <div class="value">${low.toFixed(precision)}</div>
+          <div class="sub">${dates[rates.indexOf(low)]}</div>
+        </div>
+        <div class="stat-card">
+          <div class="label">Average</div>
+          <div class="value">${avg.toFixed(precision)}</div>
+        </div>
+      `;
+    }
+
+    function renderChart(dates, rates, base, target) {
+      loadingEl.style.display = 'none';
+      canvasEl.style.display = 'block';
+
+      if (chart) chart.destroy();
+
+      const ctx = canvasEl.getContext('2d');
+      const gradient = ctx.createLinearGradient(0, 0, 0, 400);
+      gradient.addColorStop(0, 'rgba(96, 165, 250, 0.3)');
+      gradient.addColorStop(1, 'rgba(96, 165, 250, 0.0)');
+
+      chart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: dates,
+          datasets: [{
+            label: `${base} / ${target}`,
+            data: rates,
+            borderColor: '#60a5fa',
+            backgroundColor: gradient,
+            fill: true,
+            tension: 0.3,
+            pointRadius: 3,
+            pointHoverRadius: 6,
+            pointBackgroundColor: '#60a5fa',
+            pointBorderColor: '#1e293b',
+            pointBorderWidth: 2,
+            borderWidth: 2.5,
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { intersect: false, mode: 'index' },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: '#1e293b',
+              titleColor: '#e2e8f0',
+              bodyColor: '#e2e8f0',
+              borderColor: '#475569',
+              borderWidth: 1,
+              padding: 12,
+              displayColors: false,
+              callbacks: {
+                title: items => items[0].label,
+                label: item => `1 ${base} = ${item.formattedValue} ${target}`,
+              }
+            }
+          },
+          scales: {
+            x: {
+              type: 'time',
+              time: { unit: 'day', tooltipFormat: 'MMM d, yyyy' },
+              grid: { color: '#1e3a5f', drawBorder: false },
+              ticks: { color: '#64748b', maxTicksLimit: 10 },
+            },
+            y: {
+              grid: { color: '#1e3a5f', drawBorder: false },
+              ticks: { color: '#64748b' },
+            }
+          }
+        }
+      });
+    }
+
+    function renderTable(dates, rates, base, target) {
+      const precision = target === 'JPY' || target === 'KRW' ? 2 : 4;
+      const reversed = [...dates].reverse();
+
+      tableBody.innerHTML = reversed.map((date, i) => {
+        const idx = dates.indexOf(date);
+        const rate = rates[idx];
+        const prev = idx > 0 ? rates[idx - 1] : rate;
+        const diff = rate - prev;
+        const sign = diff >= 0 ? '+' : '';
+        const cls = diff > 0 ? 'positive' : diff < 0 ? 'negative' : '';
+
+        return `<tr>
+          <td>${date}</td>
+          <td>${rate.toFixed(precision)}</td>
+          <td class="${cls}">${idx === 0 ? '—' : `${sign}${diff.toFixed(precision)}`}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    // Initial load
+    fetchRates();
+  </script>
+</body>
+</html>
